@@ -353,6 +353,42 @@ function decisionButton(view: ReturnType<typeof render>, text: string): HTMLElem
   return view.getByRole("link", { name: containsText(text) });
 }
 
+/** A store whose card k-104 waits on the owner's review, so 수신함 lists it under 검증 중. */
+class ReviewStore extends Store {
+  override input() {
+    const input = super.input();
+    const cards = input.record?.cards;
+    if (!input.record || !cards) return input;
+    const review = cards.cards.map((card) => (card.id === "k-104" ? { ...card, state: "waiting" as const, reason: "review" } : card));
+    return { ...input, record: { ...input.record, cards: { ...cards, cards: review } } };
+  }
+}
+
+describe("a 수신함 row under a state-word head (lina-app#405)", () => {
+  test.each([
+    ["decide", "결정 필요", "자주 쓰는 검색어 열 개 확인"],
+    ["review", "검증 중", "결제: 실패 화면 검토"],
+  ])("a %s row does not repeat its head's %s; its open detail says it once", async (id, word, title) => {
+    setWide(true);
+    window.history.replaceState(null, "", "/app/#/inbox");
+    const view = render(<App store={new ReviewStore(new SyntheticSource({ now: Math.floor(Date.now() / 1000) }))} />);
+    const section = await waitFor(() => view.getByTestId(`section-${id}`));
+    expect(within(section).getByTestId(`head-${id}`).textContent).toContain(word);
+    const rows = within(section).getAllByTestId("row");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect([...row.querySelectorAll(".trail, .sub")].map((each) => each.textContent).join(" ")).not.toContain(word);
+      expect(row.querySelector(".time")?.textContent).toMatch(/전|방금/);
+    }
+    fireEvent.click(within(section).getByRole("link", { name: containsText(title) }));
+    const frame = view.getByTestId("detail-frame");
+    await waitFor(() => expect(frame.querySelector("article.detail")).not.toBeNull());
+    // Once outside the card's run history, whose 기록 lines name each run's own state.
+    const once = () => (frame.textContent ?? "").replace(frame.querySelector("[data-testid=card-runs]")?.textContent ?? "", "").split(word).length - 1;
+    await waitFor(() => expect(once()).toBe(1));
+  });
+});
+
 describe("answers", () => {
   test("a choice hides the row at once and is sent only when the toast ends", async () => {
     vi.useFakeTimers(TIMERS);

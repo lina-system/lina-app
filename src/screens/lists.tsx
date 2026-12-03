@@ -19,9 +19,10 @@ type DecideRow = Extract<InboxRow, { type: "decide" }>;
  * A decision is one row that opens its record in the one detail frame at once (lina-app#142): the full sentence, `진행
  * 대기:` when to-dos wait on it, and the answer buttons (the recommended one marked) or a field stand there. Answering
  * hides the row and holds the answer back for the toast (see Actions.answer). Its word is its record's state line, the
- * one its head and its goal's 할 일 read (itemLine); a card's question waits on a decision (lina-app#179).
+ * one its head and its goal's 할 일 read (itemLine); a card's question waits on a decision (lina-app#179). Under a head
+ * that says the same word (결정 필요), the row does not repeat it (lina-app#405).
  */
-function DecisionRow({ row }: { row: DecideRow }) {
+function DecisionRow({ row, head }: { row: DecideRow; head?: string }) {
   const { model, now, selected } = useApp();
   const name = agentName(model, row.agent);
   const line = row.target.kind === "item" ? itemLineOf(model, row.target.id) : null;
@@ -35,7 +36,7 @@ function DecisionRow({ row }: { row: DecideRow }) {
           <span class="title wrap-line">{row.text}</span>
         </span>
         <span class="trail">
-          <span class="kind-word">{kind}</span>
+          {kind === head ? null : <span class="kind-word">{kind}</span>}
           <span class="time">{ago(now - row.at)}</span>
         </span>
       </Link>
@@ -61,9 +62,9 @@ function MineRow({ row }: { row: Extract<InboxRow, { type: "mine" }> }) {
   );
 }
 
-function InboxRowView({ row }: { row: InboxRow }) {
-  if (row.type === "review") return <CardRowView card={row.card} kindIcon={false} />;
-  if (row.type === "decide") return <DecisionRow row={row} />;
+function InboxRowView({ row, head }: { row: InboxRow; head?: string }) {
+  if (row.type === "review") return <CardRowView card={row.card} kindIcon={false} head={head} />;
+  if (row.type === "decide") return <DecisionRow row={row} head={head} />;
   return <MineRow row={row} />;
 }
 
@@ -86,7 +87,7 @@ export function InboxScreen() {
   return (
     <div class="list" data-testid="screen-inbox">
       {model.inbox.sections.map((section) => (
-        <ListSection key={section.id} section={section} render={(row) => <InboxRowView key={row.key} row={row} />} />
+        <ListSection key={section.id} section={section} render={(row) => <InboxRowView key={row.key} row={row} head={section.title} />} />
       ))}
     </div>
   );

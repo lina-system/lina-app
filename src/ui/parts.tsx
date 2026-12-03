@@ -157,17 +157,21 @@ export function KindMark({ work, word = false }: { work: CardKind; word?: boolea
   );
 }
 
-export function StateText({ state, reason, stop }: { state: WorkState; reason?: string | null; stop?: CardRow["stop"] }) {
+export function StateText({ state, reason, stop, drop }: { state: WorkState; reason?: string | null; stop?: CardRow["stop"]; drop?: string }) {
   return (
     <span class={stop && !stop.known ? "state is-plain" : "state"} data-state={state} data-testid="state">
-      {stateWords(state, reason, stop)}
+      {stateWords(state, reason, stop, drop)}
     </span>
   );
 }
 
-/** A row's state words: a stopped row's few words of why and who it waits on (CardRow.stop), else the state label. */
-export function stateWords(state: WorkState, reason?: string | null, stop?: CardRow["stop"]): string {
-  return stop ? [STATE_WORD.stopped, stop.words].filter(Boolean).join(SEP) : stateLabel(state, reason);
+/**
+ * A row's state words: a stopped row's few words of why and who it waits on (CardRow.stop), else the state label. `drop`
+ * is a word its section head already says (검증 중, lina-app#405): the row leaves it out.
+ */
+export function stateWords(state: WorkState, reason?: string | null, stop?: CardRow["stop"], drop?: string): string {
+  const words = stop ? [STATE_WORD.stopped, stop.words].filter(Boolean).join(SEP) : stateLabel(state, reason);
+  return drop ? words.split(SEP).filter((word) => word !== drop).join(SEP) : words;
 }
 
 /**
@@ -203,16 +207,18 @@ export function Link({ href, class: className, label, children, current }: { hre
   );
 }
 
-export function StateTime({ state, reason, stop, time }: { state: WorkState; reason?: string | null; stop?: CardRow["stop"]; time: string }) {
+export function StateTime({ state, reason, stop, time, drop }: { state: WorkState; reason?: string | null; stop?: CardRow["stop"]; time: string; drop?: string }) {
+  const word = stateWords(state, reason, stop, drop) !== "";
   return (
     <span class="sub">
-      <StateText state={state} reason={reason} stop={stop} />
-      {time ? <span class="time">{`${SEP}${time}`}</span> : null}
+      {word ? <StateText state={state} reason={reason} stop={stop} drop={drop} /> : null}
+      {time ? <span class="time">{word ? `${SEP}${time}` : time}</span> : null}
     </span>
   );
 }
 
-export function CardRowView({ card, dim = false, bare = false, kindIcon = true, action: offered, error }: { card: CardRow; dim?: boolean; bare?: boolean; kindIcon?: boolean; action?: ComponentChildren; error?: string }) {
+/** `head`: the title of the section the row stands under; the row does not repeat it in its state words (lina-app#405). */
+export function CardRowView({ card, dim = false, bare = false, kindIcon = true, head, action: offered, error }: { card: CardRow; dim?: boolean; bare?: boolean; kindIcon?: boolean; head?: string; action?: ComponentChildren; error?: string }) {
   const { model, now, wide, selected } = useApp();
   // A card from a board the core only reads (lina#481) offers no write, such as 다시 시도 (lina-app#149).
   const action = card.readOnly ? undefined : offered;
@@ -251,7 +257,7 @@ export function CardRowView({ card, dim = false, bare = false, kindIcon = true, 
                 {card.ask}
               </span>
             ) : null}
-            <StateTime state={card.state} reason={card.reason} stop={card.stop} time={time} />
+            <StateTime state={card.state} reason={card.reason} stop={card.stop} time={time} drop={head} />
             {nowLine ? (
               <span class="sub now one-line" data-testid="row-now">
                 {nowLine}

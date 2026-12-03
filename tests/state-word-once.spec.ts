@@ -3,8 +3,9 @@ import { fileURLToPath } from "node:url";
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 
 // lina-app#395: a goal that waits on the person says 결정 필요 once in its card, its card page and its detail, before
-// and after a reload. It runs against a local core with the mock model, from a checkout of lina-system/lina, seeded with
-// tests/state-word-once.sql through the store's socket folder under TMPDIR:
+// and after a reload; its 수신함 row, under the 결정 필요 head, does not say it (lina-app#405). It runs against a local
+// core with the mock model, from a checkout of lina-system/lina, seeded with tests/state-word-once.sql through the
+// store's socket folder under TMPDIR:
 //   TMPDIR=<dir> scripts/mock-core.sh <app>/tests/state-word-once.mock.json -- sh -c 'cd <app> && LINA_STORE=$(ls -d "$TMPDIR"/mock-core.*) npx playwright test tests/state-word-once.spec.ts --project=wide --project=phone --workers=1'
 // LINA_SHOTS (a folder) keeps the screenshots outside the test's output.
 const token = process.env.LINA_APP_TOKEN;
@@ -39,10 +40,13 @@ test("a goal waiting on the person says 결정 필요 once in its card, its card
   const todo = items.find((each) => each.kind === "todo" && each.title === "언제가 좋아요?")!;
   await page.addInitScript((kept) => localStorage.setItem("lina-app:token", kept), token ?? "");
 
-  // The card: its 수신함 row, which opens its card page.
+  // The card: its 수신함 row under the 결정 필요 head, which does not repeat the word (lina-app#405), opens its card page.
   await page.goto("/app/#/inbox");
+  await expect(page.getByTestId("head-decide")).toContainText("결정 필요", { timeout: 30_000 });
   const row = page.getByRole("link", { name: /언제가 좋아요\?/ });
-  await once(row, "수신함 row");
+  await expect(row).toBeVisible();
+  expect((await row.innerText()).match(STATE_WORD), "수신함 row").toBeNull();
+  await shot(page, info, "inbox");
   await row.click();
   await expect(page).toHaveURL(new RegExp(`#/cards/${todo.id}`));
   for (const read of ["before reload", "after reload"]) {
